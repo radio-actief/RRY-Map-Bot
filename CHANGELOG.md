@@ -2,6 +2,12 @@
 
 What changed in each release of the #BEmesh map, bot and configurator.
 
+## 1.14.1 (2026-12-12)
+
+### New
+
+- A tool's private address that is not in the tool list (such as NodeBook's Admin page) can now share the signed-in state and the radio with the map. The server setting DEVICE_HUB_ORIGINS names those addresses.
+
 ## 1.14.0 (2026-11-22)
 
 ### New

@@ -199,8 +199,11 @@ another's or act as the signed-in person there. What that needs:
   16 KB is not sent.
 - The device hub, `/device-hub.html` on the map's address: another tool loads it in a hidden frame
   to share the device channel `bemesh-device` and the last device (`bemesh.device.last`) with the
-  configurator. Only the listed tools' origins and the map's may frame it (its own
-  `Content-Security-Policy: frame-ancestors`). Browsers keep a frame's storage and channels apart
+  configurator. Only the listed tools' origins, the map's and those in `DEVICE_HUB_ORIGINS` may
+  frame it (its own `Content-Security-Policy: frame-ancestors`). `DEVICE_HUB_ORIGINS` is for an
+  address that is not in the tool list, such as a tool's private admin address:
+  `https://host[:port]`, separated by spaces or commas; the hub page names them in a
+  `bemesh-hub-origins` meta for its script. Browsers keep a frame's storage and channels apart
   per top-level site, so the hub joins the configurator only when the tools share a site (one
   registrable domain, e.g. `map.example.org` and `nodebook.example.org`, or one host with a port
   per tool); the popup's NodeBook cookies need the same. The proxy must not send

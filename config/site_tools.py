@@ -108,6 +108,26 @@ def tool_origins(tools):
     return origins
 
 
+def parse_hub_origins(raw):
+    """The extra origins that may frame the device hub (DEVICE_HUB_ORIGINS), e.g. a tool's private
+    admin address that is not in the tool list: "https://host[:port]" as a browser writes it, each
+    once, separated by spaces or commas. An entry that isn't a plain tool address at its root is left
+    out. These origins are named in the hub's own policy and page, nowhere else."""
+    origins = []
+    for entry in re.split(r'[\s,]+', raw or ''):
+        if not entry:
+            continue
+        bare = entry[:-1] if entry.endswith('/') else entry
+        parts = _full_address(bare + '/') if bare.count('/') == 2 else None
+        if not parts:
+            continue
+        scheme, host, port = parts
+        origin = f'{scheme}://{host}' if port in (None, _DEFAULT_PORTS[scheme]) else f'{scheme}://{host}:{port}'
+        if origin not in origins:
+            origins.append(origin)
+    return origins
+
+
 # A tool's shared secret for signing in through the map: long enough that it can't be guessed.
 SECRET_MIN_LENGTH = 32
 

@@ -32,7 +32,7 @@ const mem = () => {
 };
 
 /** A hub in a frame of `parent`, with its channel, storage and window's message listener. */
-function hub(tools: unknown = TOOLS, waitMs?: number) {
+function hub(tools: unknown = TOOLS, waitMs?: number, extraOrigins?: unknown) {
   const parent = { postMessage: vi.fn() };
   let onMessage: ((e: unknown) => unknown) | null = null;
   const win = {
@@ -45,7 +45,15 @@ function hub(tools: unknown = TOOLS, waitMs?: number) {
   const channel = { postMessage: vi.fn(), onmessage: null as ((e: { data: unknown }) => void) | null };
   const storage = mem();
   const list = tools instanceof Promise ? tools : Promise.resolve(tools);
-  const ready = startHub({ win, channel, storage, tools: list, now: () => NOW, ...(waitMs ? { waitMs } : {}) });
+  const ready = startHub({
+    win,
+    channel,
+    storage,
+    tools: list,
+    now: () => NOW,
+    ...(waitMs ? { waitMs } : {}),
+    ...(extraOrigins !== undefined ? { extraOrigins } : {}),
+  });
   const send = async (data: unknown, origin = NODEBOOK, source: unknown = parent) => {
     await onMessage?.({ data, origin, source });
   };
@@ -57,6 +65,16 @@ describe("device hub", () => {
   it("relays a device message from a listed tool onto the channel", async () => {
     const h = hub();
     await h.send(HELD);
+    expect(h.channel.postMessage).toHaveBeenCalledWith(HELD);
+  });
+
+  it("takes messages from an extra origin the page names, https at its root only", async () => {
+    const admin = "https://nodebook.example:8446";
+    const h = hub([], undefined, [admin, "http://plain.example", "https://x.example/path", 7]);
+    await h.send(HELD, admin);
+    await h.send(HELD, "http://plain.example");
+    await h.send(HELD, "https://x.example");
+    expect(h.channel.postMessage).toHaveBeenCalledTimes(1);
     expect(h.channel.postMessage).toHaveBeenCalledWith(HELD);
   });
 

@@ -2,7 +2,8 @@
  * hidden frame, so tools on other addresses share the device convention with the configurator.
  *
  * From the page that framed it: a message counts only from an origin in the site's tool list
- * (GET /api/v1/site-tools) or the map's own. Device messages go onto this address's
+ * (GET /api/v1/site-tools), the map's own or one the page names in its "bemesh-hub-origins" meta
+ * (DEVICE_HUB_ORIGINS, e.g. a tool's private admin address). Device messages go onto this address's
  * BroadcastChannel "bemesh-device" (a "held" one is also kept as the last device); getLast and
  * setLast read and write this address's localStorage "bemesh.device.last". From the channel, every device message goes to that page,
  * once the hub knows its origin from its first valid message.
@@ -62,8 +63,26 @@ export async function mapAccount(fetchFn = fetch) {
   return { signedIn: true, name: me.user.global_name || me.user.username || null };
 }
 
-export function startHub({ win, channel, storage, tools, now = Date.now, waitMs = 1500, account = null, accountMs = 3000 }) {
+export function startHub({
+  win,
+  channel,
+  storage,
+  tools,
+  extraOrigins = [],
+  now = Date.now,
+  waitMs = 1500,
+  account = null,
+  accountMs = 3000,
+}) {
   const origins = new Set([new URL(win.location.href).origin]);
+  for (const extra of Array.isArray(extraOrigins) ? extraOrigins : []) {
+    try {
+      const url = new URL(extra);
+      if (url.protocol === "https:" && url.origin === extra) origins.add(url.origin);
+    } catch {
+      /* not an address */
+    }
+  }
   const configurator = new Set();
   const listed = Promise.resolve(tools)
     .catch(() => [])
@@ -171,6 +190,9 @@ if (typeof document !== "undefined" && document.documentElement.hasAttribute("da
     channel: new BroadcastChannel(CHANNEL),
     storage,
     tools: fetch("/api/v1/site-tools").then((r) => (r.ok ? r.json() : [])),
+    extraOrigins: (document.querySelector('meta[name="bemesh-hub-origins"]')?.getAttribute("content") || "")
+      .split(/\s+/)
+      .filter(Boolean),
     account: () => mapAccount(),
   });
 }

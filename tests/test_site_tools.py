@@ -342,3 +342,13 @@ def test_a_non_member_gets_the_invite_on_the_page_not_a_browser_box(full_client)
     assert f'href="{DISCORD_SERVER_INVITE_URL}"' in body
     body_nl = full_client.get('/auth/failed?reason=not_member&lang=nl').get_data(as_text=True)
     assert 'lang="nl"' in body_nl and 'Discord' in body_nl
+
+
+def test_hub_origins_take_plain_addresses_at_their_root_only():
+    from config.site_tools import parse_hub_origins
+    assert parse_hub_origins(None) == []
+    assert parse_hub_origins('') == []
+    assert parse_hub_origins(
+        'https://nodebook.example:8446, https://nodebook.example:8446/ https://a.example:443\n'
+        'http://evil.example https://b.example/path https://user@c.example javascript:alert(1) https://d.example:99999'
+    ) == ['https://nodebook.example:8446', 'https://a.example']

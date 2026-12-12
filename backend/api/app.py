@@ -32,7 +32,7 @@ from backend.stats_history import build_stats_history
 import backend.claims as claims
 import backend.seo as seo
 from config.config import SITE_TOOLS as config_site_tools, SITE_TOOL_SECRETS as config_site_tool_secrets
-from config.config import LANG_COOKIE_DOMAIN, DATABASE_PATH
+from config.config import LANG_COOKIE_DOMAIN, DATABASE_PATH, DEVICE_HUB_ORIGINS as config_hub_origins
 from config.site_tools import (
     OWN_PAGES, host_page, old_path_target, own_page_origins, own_page_tools, page_links, shown_tools,
     tool_origins,
@@ -1579,6 +1579,8 @@ def internal_error(error):
 NEXT_PAGES = ('/', '/stats', '/region-map', '/configurator', '/account')
 # The site's other tools (config SITE_TOOLS_JSON); none on a site that only runs the map.
 SITE_TOOLS = config_site_tools
+# Extra origins that may frame the device hub (DEVICE_HUB_ORIGINS).
+HUB_ORIGINS = config_hub_origins
 # Their secrets for signing in through the map (config SITE_TOOL_SECRETS_JSON).
 SITE_TOOL_SECRETS = config_site_tool_secrets
 
@@ -2924,9 +2926,19 @@ def region_configurator_html_redirect():
 @app.route('/device-hub.html')
 def device_hub_page():
     """The device hub: the site's tools on other addresses frame it to share the device convention
-    with the configurator (src/device-hub.js). Only the listed tools and the map may frame it."""
-    resp = send_from_directory(PROJECT_ROOT, 'device-hub.html')
-    ancestors = ' '.join(["'self'"] + tool_origins(shown_tools(SITE_TOOLS)))
+    with the configurator (src/device-hub.js). Only the listed tools, the map and the extra origins
+    of DEVICE_HUB_ORIGINS may frame it; the page names the extra ones for the hub's script."""
+    extra = [o for o in HUB_ORIGINS if o not in tool_origins(shown_tools(SITE_TOOLS))]
+    if extra:
+        with open(os.path.join(PROJECT_ROOT, 'device-hub.html'), encoding='utf-8') as f:
+            page = f.read()
+        meta = f'<meta name="bemesh-hub-origins" content="{" ".join(extra)}" />'
+        page = page.replace('<meta charset="utf-8" />', '<meta charset="utf-8" />\n    ' + meta, 1)
+        resp = app.response_class(page, mimetype='text/html')
+        resp.headers['Cache-Control'] = 'no-cache'
+    else:
+        resp = send_from_directory(PROJECT_ROOT, 'device-hub.html')
+    ancestors = ' '.join(["'self'"] + tool_origins(shown_tools(SITE_TOOLS)) + extra)
     resp.headers['Content-Security-Policy'] = f"default-src 'self'; frame-ancestors {ancestors}"
     # A tool that isolates itself (COEP require-corp, e.g. for threads in a web app) may still frame it.
     resp.headers['Cross-Origin-Resource-Policy'] = 'cross-origin'

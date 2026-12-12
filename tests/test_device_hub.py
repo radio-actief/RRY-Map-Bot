@@ -57,3 +57,22 @@ def test_the_hub_scripts_are_served(client, path):
     r = client.get(path)
     assert r.status_code == 200
     assert r.mimetype == 'application/javascript'
+
+
+def test_extra_hub_origins_may_frame_the_hub_and_are_named_for_its_script(client, monkeypatch):
+    monkeypatch.setattr(app_module, 'HUB_ORIGINS', ['https://nodebook.example:8446', 'https://nodebook.example'])
+    r = client.get('/device-hub.html')
+    assert r.status_code == 200
+    assert r.mimetype == 'text/html'
+    assert r.headers['Content-Security-Policy'] == (
+        "default-src 'self'; frame-ancestors 'self' https://map.example https://nodebook.example"
+        " https://app.example:8445 https://nodebook.example:8446"
+    )
+    body = r.get_data(as_text=True)
+    assert '<meta name="bemesh-hub-origins" content="https://nodebook.example:8446" />' in body
+    assert 'src="/src/device-hub.js"' in body
+    assert r.headers['Cross-Origin-Embedder-Policy'] == 'require-corp'
+
+
+def test_without_extra_origins_the_hub_page_names_none(client):
+    assert 'bemesh-hub-origins' not in client.get('/device-hub.html').get_data(as_text=True)

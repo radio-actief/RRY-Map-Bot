@@ -2,6 +2,15 @@
 
 What changed in each release of the #BEmesh map, bot and configurator.
 
+## 1.14.2 (2026-12-13)
+
+### Safer
+
+- The QR codes and the stats charts no longer load code from an outside service: every script now comes from the map itself.
+- Pages tell the browser to share only the site's address with other sites, and that no page may use the camera, the microphone or payments.
+- The copy of the database made before each update can only be read by the server's administrator.
+- A new version is not published while a part it uses has a known security problem.
+
 ## 1.14.1 (2026-12-12)
 
 ### New

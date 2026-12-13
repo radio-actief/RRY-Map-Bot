@@ -2,6 +2,13 @@
 
 What changed in each release of the #BEmesh map, bot and configurator.
 
+## 1.14.3 (2026-12-13)
+
+### Faster
+
+- The stats page no longer waits after each update of the map's data: it shows the figures it already has while the new ones are made, then the next visit gets them.
+- Returning visitors load the stats charts, the QR codes and the node icons from their browser instead of asking the map again.
+
 ## 1.14.2 (2026-12-13)
 
 ### Safer

@@ -54,8 +54,7 @@ def get_page(client, path):
 def test_every_page_allows_scripts_from_this_site_only(client, path):
     p = policy(get_page(client, path))
     assert p['default-src'] == ["'self'"]
-    assert p['script-src'][0] == "'self'"
-    assert all(s.startswith('https://cdn.jsdelivr.net/npm/') and '@' in s and not s.endswith('/') for s in p['script-src'][1:])
+    assert p['script-src'] == ["'self'"]
     assert p['object-src'] == ["'none'"]
     assert p['base-uri'] == ["'self'"]
     flat = ' '.join(' '.join(v) for v in p.values())
@@ -155,3 +154,18 @@ def test_the_map_builds_no_inline_handlers_in_its_popups():
         src = f.read()
     assert not re.search(r'\bon(click|error|load|mouse\w+|key\w+)=', src)
     assert 'javascript:' not in src
+
+
+@pytest.mark.parametrize('path', PAGES)
+def test_every_page_keeps_its_address_and_the_browser_features_to_itself(client, path):
+    r = get_page(client, path)
+    assert r.headers['Referrer-Policy'] == 'strict-origin-when-cross-origin'
+    features = dict(f.split('=', 1) for f in r.headers['Permissions-Policy'].split(', '))
+    assert features['camera'] == features['microphone'] == features['payment'] == '()'
+    assert features['serial'] == features['usb'] == features['geolocation'] == '(self)'
+
+
+def test_the_libraries_come_from_this_site(client):
+    for path, kind in (('/lib/qrcode.mjs', 'javascript'), ('/lib/apexcharts.min.js', 'javascript')):
+        r = client.get(path)
+        assert r.status_code == 200 and kind in r.mimetype

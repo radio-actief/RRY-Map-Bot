@@ -71,6 +71,15 @@ jobs:
           pip install --quiet -r requirements.txt pytest
           pytest -q tests
 
+      # A new release stops on a known security hole in what the site and server ship (not the build
+      # tools). A deploy of an existing tag ("Run workflow", e.g. a roll-back) skips it.
+      - name: Check the dependencies for known security holes
+        if: github.event_name == 'push'
+        run: |
+          npm audit --omit=dev
+          pip install --quiet pip-audit
+          pip-audit -r requirements.txt --progress-spinner off
+
       - name: Publish the release notes
         env:
           TOKEN: ${{ github.token }}

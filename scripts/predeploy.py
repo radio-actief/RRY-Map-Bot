@@ -33,6 +33,9 @@ def backup_database(live: Path, version: str, stamp: str, keep: int = KEEP) -> O
     if not db.is_file():
         return None
     target = live / f'belgian_nodes_BU-pre-{version}-{stamp}.db'
+    # Members' data: the copy is readable by its owner only, from the start.
+    target.touch(mode=0o600)
+    target.chmod(0o600)
     src = sqlite3.connect(f'file:{db}?mode=ro', uri=True, timeout=30)
     dst = sqlite3.connect(target)
     try:

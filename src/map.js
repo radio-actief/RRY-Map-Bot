@@ -627,7 +627,8 @@ function buildCoordsMenuWrapFromLatLon(latN, lonN, toggleLabelEscaped) {
   );
 }
 
-const QR_CODE_MODULE_URL = "https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm";
+// qrcode 1.5.4, one ES module in lib/ (licence: lib/qrcode.LICENSE.txt).
+const QR_CODE_MODULE_URL = "/lib/qrcode.mjs";
 /**
  * The QR as a PNG data URL, at least 512px and a whole number of pixels per module, so a saved
  * copy stays sharp at any size. Error correction M: fewer, larger modules than H on a screen.

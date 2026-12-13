@@ -263,6 +263,23 @@ def same_origin_opener(resp):
     return resp
 
 
+# What a page may ask the browser for: the configurator talks to a radio over USB (Web Serial) and
+# may ask for the visitor's location; nothing asks for the camera, the microphone or payments.
+PERMISSIONS_POLICY = ', '.join((
+    'camera=()', 'microphone=()', 'payment=()', 'serial=(self)', 'usb=(self)', 'geolocation=(self)',
+))
+
+
+@app.after_request
+def page_privacy_headers(resp):
+    """Every page: links to other sites carry only this site's origin (Referrer-Policy), and the
+    browser features above (Permissions-Policy)."""
+    if resp.mimetype == 'text/html':
+        resp.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
+        resp.headers.setdefault('Permissions-Policy', PERMISSIONS_POLICY)
+    return resp
+
+
 def csp_enabled():
     """CSP_ENABLED from the environment: on unless "false", "0", "off" or "no" (for local debugging only)."""
     return (os.getenv('CSP_ENABLED') or 'true').strip().lower() not in ('false', '0', 'off', 'no')
@@ -270,13 +287,8 @@ def csp_enabled():
 
 CSP_ENABLED = csp_enabled()
 
-# What the pages load from elsewhere. Scripts: the files they take from the CDN, pinned by version
-# (the map's QR codes and the module those import, the stats charts).
-CSP_CDN_SCRIPTS = (
-    'https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm',
-    'https://cdn.jsdelivr.net/npm/dijkstrajs@1.0.3/+esm',
-    'https://cdn.jsdelivr.net/npm/apexcharts@3.45.1/dist/apexcharts.min.js',
-)
+# What the pages load from elsewhere. Scripts: none, every script is a file of this site (the QR
+# code and chart libraries are in lib/).
 # Images: map tiles, and QR codes drawn as data: URLs.
 # The map's coverage and profile tools fetch terrain (Mapterhorn) and forests and buildings
 # (OpenFreeMap) while they compute, from the page and from their worker (a script of this site).
@@ -304,7 +316,7 @@ def page_policy(form_to=(), links=None):
     away = [links['map']] if links and links.get('map') else []
     directives = [
         ("default-src", ["'self'"]),
-        ("script-src", ["'self'", *CSP_CDN_SCRIPTS]),
+        ("script-src", ["'self'"]),
         ("style-src", ["'self'", "'unsafe-inline'"]),
         ("font-src", ["'self'"]),
         ("img-src", list(CSP_IMAGES)),

@@ -70,3 +70,13 @@ def test_no_database_yet_still_copies_the_data(tmp_path):
     assert predeploy.run(image, live, stamp='20261102-1300') is None
     assert (live / 'be-locode.json').read_text() == 'new'
     assert not (live / 'belgian_nodes.db').exists()
+
+
+def test_the_backup_is_readable_by_its_owner_only(tmp_path):
+    live = make_live(tmp_path)
+    old = os.umask(0o022)
+    try:
+        backup = predeploy.backup_database(live, '9.9.9', '20261213-0140')
+    finally:
+        os.umask(old)
+    assert backup.stat().st_mode & 0o777 == 0o600

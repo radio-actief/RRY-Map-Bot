@@ -398,13 +398,16 @@ share it without a setting. The other tools use the same name, codes and domain 
 
 ### Content-Security-Policy
 
-Every page and the configurator get a Content-Security-Policy: scripts only from the site and the
-few files they load from the CDN by exact version, no inline scripts and no `eval`; data requests to
+Every page and the configurator get a Content-Security-Policy: scripts only from the site (the QR
+code and chart libraries are in `lib/`, with their licences), no inline scripts and no `eval`; data requests to
 the site and the listed tools; forms to the site and the listed tools (log out returns there). A
 page on its own address (above) may also ask the map's origin and frame its device hub.
 The map page's template is compiled ahead of time for this: after changing anything inside
 `#app` in `index.html`, run `npm run build:map` (a test fails while `src/map-app.render.js` is
 out of date). `CSP_ENABLED=false` turns the policy off, for local debugging only.
+Every page also sends `Referrer-Policy: strict-origin-when-cross-origin` and a `Permissions-Policy`
+that allows Web Serial, WebUSB and the location on the site itself (the configurator) and nothing
+asks for the camera, the microphone or payments.
 
 ### Search engines
 

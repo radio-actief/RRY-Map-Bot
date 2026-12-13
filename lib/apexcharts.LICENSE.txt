@@ -1,4 +1,4 @@
-lib/apexcharts.min.js: apexcharts 3.45.1 (dist/apexcharts.min.js), from npm.
+lib/apexcharts-3.45.1.min.js: apexcharts 3.45.1 (dist/apexcharts.min.js), from npm.
 
 The MIT License (MIT)
 

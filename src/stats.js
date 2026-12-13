@@ -284,7 +284,7 @@
               return;
             }
             var s = document.createElement("script");
-            s.src = "/lib/apexcharts.min.js"; // apexcharts 3.45.1 (lib/apexcharts.LICENSE.txt)
+            s.src = "/lib/apexcharts-3.45.1.min.js"; // licence: lib/apexcharts.LICENSE.txt
             s.async = true;
             s.onload = function () {
               resolve();

@@ -1,4 +1,4 @@
-lib/qrcode.mjs: qrcode 1.5.4 (lib/browser.js, bundled as one ES module) with dijkstrajs 1.0.3, from npm.
+lib/qrcode-1.5.4.mjs: qrcode 1.5.4 (lib/browser.js, bundled as one ES module) with dijkstrajs 1.0.3, from npm.
 
 === qrcode ===
 The MIT License (MIT)

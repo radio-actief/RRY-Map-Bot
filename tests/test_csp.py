@@ -166,6 +166,6 @@ def test_every_page_keeps_its_address_and_the_browser_features_to_itself(client,
 
 
 def test_the_libraries_come_from_this_site(client):
-    for path, kind in (('/lib/qrcode.mjs', 'javascript'), ('/lib/apexcharts.min.js', 'javascript')):
+    for path, kind in (('/lib/qrcode-1.5.4.mjs', 'javascript'), ('/lib/apexcharts-3.45.1.min.js', 'javascript')):
         r = client.get(path)
         assert r.status_code == 200 and kind in r.mimetype

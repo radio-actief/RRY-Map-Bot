@@ -234,6 +234,11 @@ _gzip_cache: "OrderedDict[tuple, bytes]" = OrderedDict()
 _gzip_cache_lock = threading.Lock()  # Flask serves requests on several threads
 
 
+# A third-party script in lib/ whose name carries its version (apexcharts-3.45.1.min.js): a new
+# version comes under a new name, so the old one may be kept for good.
+_VERSIONED_LIB = re.compile(r'^/lib/[A-Za-z][\w.]*-\d+\.\d+\.\d+(?:\.min)?\.m?js$')
+
+
 def _cache_policy(path: str) -> Optional[str]:
     """Cache-Control for the paths this layer looks after, or None to leave the response alone.
 
@@ -244,8 +249,12 @@ def _cache_policy(path: str) -> Optional[str]:
     """
     if path.startswith(('/assets/', '/configurator/assets/', '/src/shared/fonts/', '/lib/css/fonts/')):
         return 'public, max-age=31536000, immutable'  # names carry their content hash
+    if _VERSIONED_LIB.match(path):
+        return 'public, max-age=31536000, immutable'  # the name carries the library's version
     if path in ('/configurator', '/configurator/', '/configurator/index.html'):
         return 'no-cache'
+    if path.startswith('/img/'):
+        return 'public, max-age=86400'  # icons and pictures: a changed one shows within a day
     if path.startswith('/data/'):
         return 'public, max-age=3600'
     if path in ('/api/v1/belgian-nodes', '/api/v1/node-changes', '/api/v1/stats-history', '/api/v1/sync-history'):
@@ -425,10 +434,13 @@ def compress_and_cache(resp):
 
 # The stats page's data (change history, node changes, sync history) only changes when the database
 # does (the sync every half hour, a claim): each answer is built once per database version and kept,
-# per query.
+# per query. After a change, a kept answer under _STATS_DATA_STALE_S old still goes out at once while
+# the new one is built in the background, so no visitor waits for the build after a sync.
 _STATS_DATA_MAX = 16
-_stats_data_cache: "OrderedDict[tuple, tuple]" = OrderedDict()
+_STATS_DATA_STALE_S = 3600
+_stats_data_cache: "OrderedDict[tuple, tuple]" = OrderedDict()  # key -> (stamp, body, built at)
 _stats_data_lock = threading.Lock()
+_stats_data_building: set = set()  # keys being built in the background
 
 
 def _db_stamp():
@@ -442,22 +454,57 @@ def _db_stamp():
     return (mtime(DATABASE_PATH), mtime(DATABASE_PATH + '-wal'))
 
 
+def _keep_json(key, stamp, build):
+    """build() as JSON, kept under key for this database version. A failed build raises and keeps
+    nothing."""
+    body = json.dumps(build(), separators=(',', ':')).encode('utf-8')
+    with _stats_data_lock:
+        _stats_data_cache[key] = (stamp, body, time.monotonic())
+        _stats_data_cache.move_to_end(key)
+        while len(_stats_data_cache) > _STATS_DATA_MAX:
+            _stats_data_cache.popitem(last=False)
+    return body
+
+
+def _in_background(work):
+    threading.Thread(target=work, daemon=True).start()
+
+
+def _rebuild_later(key, stamp, build):
+    """Build key's answer for this database version in the background, once at a time per key."""
+    with _stats_data_lock:
+        if key in _stats_data_building:
+            return
+        _stats_data_building.add(key)
+
+    def work():
+        try:
+            _keep_json(key, stamp, build)
+        except Exception as e:  # the kept answer stays; the next visit tries again
+            print(f"Error rebuilding {key[0]}: {e}")
+        finally:
+            with _stats_data_lock:
+                _stats_data_building.discard(key)
+
+    _in_background(work)
+
+
 def _kept_json(build):
-    """The JSON answer for this request: the kept one while the database is unchanged, else build()
-    and keep it. A failed build raises and keeps nothing."""
+    """The JSON answer for this request: the kept one while the database is unchanged. After a
+    change, a kept answer under _STATS_DATA_STALE_S old goes out as it is while build() makes the new
+    one in the background; with none (or an older one) build() runs now. A failed build raises and
+    keeps nothing. build() must not use the request: it may run after it."""
     key = (request.path, tuple(sorted(request.args.items(multi=True))))
     stamp = _db_stamp()
     with _stats_data_lock:
         hit = _stats_data_cache.get(key)
     if hit and hit[0] == stamp:
         body = hit[1]
+    elif hit and time.monotonic() - hit[2] < _STATS_DATA_STALE_S:
+        body = hit[1]
+        _rebuild_later(key, stamp, build)
     else:
-        body = json.dumps(build(), separators=(',', ':')).encode('utf-8')
-        with _stats_data_lock:
-            _stats_data_cache[key] = (stamp, body)
-            _stats_data_cache.move_to_end(key)
-            while len(_stats_data_cache) > _STATS_DATA_MAX:
-                _stats_data_cache.popitem(last=False)
+        body = _keep_json(key, stamp, build)
     return app.response_class(body, mimetype='application/json')
 
 
